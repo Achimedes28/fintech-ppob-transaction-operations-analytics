@@ -1,7 +1,7 @@
-"""Render static PNG previews of the two Power BI report pages from the cleaned database.
+"""Step 5 of the pipeline (optional): render static PNG previews of the two Power BI report pages from the cleaned database.
 
 The .pbip report is the real deliverable; these images exist so the README can show the
-pages without Power BI Desktop. Run from the project root: python powerbi/preview/render_preview.py
+pages without Power BI Desktop. Output: powerbi/preview/*.png. Run from the project root: python src/render_powerbi_preview.py
 """
 import os
 import sqlite3
@@ -12,11 +12,11 @@ import matplotlib.pyplot as plt
 import pandas as pd
 from matplotlib.patches import FancyBboxPatch
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "powerbi", "preview")
 df = pd.read_sql_query(
     "SELECT request_timestamp, product_code, biller_name, status, customer_number FROM transactions",
-    sqlite3.connect(os.path.join(ROOT, "data", "database", "Data_Rubik_Aug2026_Cleaned.db")),
+    sqlite3.connect(os.path.join(ROOT, "data", "database", "ppob_transactions_aug2026.db")),
 )
 df["product_code"] = df["product_code"].str.strip().str.upper()
 df["failed"] = (df["status"].str.lower() != "success").astype(int)
@@ -24,7 +24,7 @@ df["hour"] = pd.to_datetime(df["request_timestamp"]).dt.hour
 N, F = len(df), int(df["failed"].sum())
 
 INK, MUTED, GRID, RED, AMBER, BLUE, NAVY = "#0f172a", "#64748b", "#e2e8f0", "#e5484d", "#f59e0b", "#5b7fb0", "#1e3a5f"
-plt.rcParams.update({"font.family": "DejaVu Sans", "axes.edgecolor": GRID, "axes.labelcolor": MUTED,
+plt.rcParams.update({"font.family": ["Inter", "DejaVu Sans"], "axes.edgecolor": GRID, "axes.labelcolor": MUTED,
                      "xtick.color": MUTED, "ytick.color": MUTED, "axes.spines.top": False, "axes.spines.right": False})
 
 
@@ -86,7 +86,7 @@ panel(fig, (0.02, 0.385, 0.585, 0.34), "Hourly load vs failure rate", "Transacti
 ax = fig.add_axes([0.06, 0.42, 0.5, 0.225]); ax.bar(h.index, h.n, color="#9fb3cf", width=0.75)
 ax.set_xticks(range(0, 24, 2)); ax.set_xticklabels([f"{x:02d}:00" for x in range(0, 24, 2)])
 ax.yaxis.set_major_formatter(lambda v, _: kfmt(v)); ax.grid(axis="y", color=GRID); ax.set_axisbelow(True)
-ax2 = ax.twinx(); ax2.plot(h.index, h.f * 100, color=RED, marker="o", ms=4, lw=2); ax2.set_ylim(0, 20)
+ax2 = ax.twinx(); ax2.plot(h.index, h.f * 100, color=RED, marker="o", ms=4, lw=2); ax2.set_ylim(0, 20); ax2.set_yticks([0, 5, 10, 15, 20])
 ax2.yaxis.set_major_formatter(lambda v, _: f"{v:.0f}%"); ax2.spines[:].set_visible(False)
 
 b = df.groupby("biller_name").failed.sum().sort_values(ascending=False).head(8) / F * 100
@@ -100,7 +100,7 @@ for yy, v in zip(y, b.values):
 p = df.groupby("product_code").agg(n=("failed", "size"), f=("failed", "mean")).sort_values("n", ascending=False)
 top20 = p.head(20); cum = top20.n.cumsum() / N * 100
 panel(fig, (0.02, 0.025, 0.585, 0.345), "SKU demand concentration (top 20)",
-      f"Top 5 SKUs carry {p.n.head(5).sum()/N*100:.0f}% of volume; the top 20 reach {cum.iloc[-1]:.0f}%")
+      f"Top 5 SKUs carry {p.n.head(5).sum()/N*100:.0f}% of volume; {int((p.n.cumsum()/N*100 < 80).sum()) + 1} SKUs pass 80%")
 ax = fig.add_axes([0.06, 0.085, 0.5, 0.2]); ax.bar(range(20), top20.n, color=NAVY, width=0.6)
 ax.set_xticks(range(20)); ax.set_xticklabels(top20.index, rotation=45, fontsize=9)
 ax.yaxis.set_major_formatter(lambda v, _: kfmt(v)); ax.grid(axis="y", color=GRID); ax.set_axisbelow(True)
