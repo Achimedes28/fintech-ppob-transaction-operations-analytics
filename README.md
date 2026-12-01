@@ -123,5 +123,5 @@ is excluded from version control.
 
 ## Author
 
-**Novaldi Ramadhan Waluyo**, Data & Operations Analyst
+**Novaldi Ramadhan Waluyo**
 [novaldiramadhan28@gmail.com](mailto:novaldiramadhan28@gmail.com) · [github.com/Achimedes28](https://github.com/Achimedes28)
